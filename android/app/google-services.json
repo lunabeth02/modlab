@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "779464096014",
+    "project_id": "modlab-78368",
+    "storage_bucket": "modlab-78368.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:779464096014:android:5d64fa51013a9941c37f5f",
+        "android_client_info": {
+          "package_name": "mx.modlab.modlab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCIgyDI7_x3_aYHd_bIKTrDEf-wj_PcWtQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

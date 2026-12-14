@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Reglas de seguridad de Cloud Firestore para ModLab.
+// Copia este contenido en Firebase Console > Firestore Database > Reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function sesionIniciada() {
+      return request.auth != null;
+    }
+
+    function esFacilitador() {
+      return sesionIniciada()
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'facilitador';
+    }
+
+    function textoValido(valor, minimo, maximo) {
+      return valor is string && valor.size() >= minimo && valor.size() <= maximo;
+    }
+
+    // Perfil de cada usuario. Nadie puede darse a sí mismo el rol de facilitador.
+    match /usuarios/{uid} {
+      allow read: if sesionIniciada() && request.auth.uid == uid;
+      allow create: if sesionIniciada()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nombre', 'rol', 'creado'])
+        && textoValido(request.resource.data.nombre, 2, 60)
+        && request.resource.data.rol == 'participante'
+        && request.resource.data.creado == request.time;
+      allow update: if sesionIniciada()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre'])
+        && textoValido(request.resource.data.nombre, 2, 60);
+      allow delete: if false;
+    }
+
+    // Sesiones: todos los usuarios con sesión las leen; solo el facilitador las administra.
+    match /sesiones/{sesionId} {
+      allow read: if sesionIniciada();
+      allow create, update: if esFacilitador()
+        && request.resource.data.keys().hasOnly(['titulo', 'descripcion', 'fecha', 'enlace', 'creadoPor'])
+        && textoValido(request.resource.data.titulo, 3, 80)
+        && textoValido(request.resource.data.descripcion, 0, 500)
+        && request.resource.data.fecha is timestamp
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.enlace is string
+        && (request.resource.data.enlace == ''
+            || request.resource.data.enlace.matches('^https://discord[.](gg|com)/[^ ]+$'));
+      allow delete: if esFacilitador();
+    }
+
+    // Proyectos de la galería: cualquiera con sesión publica; solo el autor edita;
+    // el autor o el facilitador pueden borrar.
+    match /proyectos/{proyectoId} {
+      allow read: if sesionIniciada();
+      allow create: if sesionIniciada()
+        && request.resource.data.keys().hasOnly(['titulo', 'descripcion', 'modulo', 'autorId', 'autorNombre', 'creado'])
+        && request.resource.data.autorId == request.auth.uid
+        && textoValido(request.resource.data.titulo, 3, 80)
+        && textoValido(request.resource.data.descripcion, 0, 500)
+        && textoValido(request.resource.data.modulo, 1, 40)
+        && textoValido(request.resource.data.autorNombre, 1, 60)
+        && request.resource.data.creado == request.time;
+      allow update: if sesionIniciada()
+        && resource.data.autorId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titulo', 'descripcion', 'modulo'])
+        && textoValido(request.resource.data.titulo, 3, 80)
+        && textoValido(request.resource.data.descripcion, 0, 500)
+        && textoValido(request.resource.data.modulo, 1, 40);
+      allow delete: if sesionIniciada()
+        && (resource.data.autorId == request.auth.uid || esFacilitador());
+    }
+  }
+}
